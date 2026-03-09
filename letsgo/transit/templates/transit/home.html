@@ -1,0 +1,353 @@
+{% extends "transit/base.html" %}
+
+{% block title %}LetsGo – Smart Bus Travel Cayman Islands{% endblock %}
+
+{% block extra_css %}
+<style>
+  /* ─── Hero Banner ────────────────────────────── */
+  .hero {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    border-radius: var(--radius);
+    padding: 32px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    right: -40px; top: -40px;
+    width: 220px; height: 220px;
+    background: var(--primary);
+    border-radius: 50%;
+    opacity: 0.12;
+  }
+  .hero::after {
+    content: '🚌';
+    position: absolute;
+    right: 24px; bottom: 16px;
+    font-size: 72px;
+    opacity: 0.15;
+  }
+  .hero-greeting {
+    font-size: 13px;
+    color: rgba(255,255,255,0.6);
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    margin-bottom: 20px;
+    line-height: 1.2;
+  }
+  .hero h1 span { color: var(--primary); }
+
+  /* ─── Search Bar ─────────────────────────────── */
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: rgba(255,255,255,0.7);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    max-width: 380px;
+  }
+  .search-bar:hover { background: rgba(255,255,255,0.18); }
+  .search-bar svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  /* ─── Stats Row ──────────────────────────────── */
+  .stats-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--card);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--primary);
+    line-height: 1;
+  }
+  .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  /* ─── Quick Action Chips ─────────────────────── */
+  .quick-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .action-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .action-chip:hover { background: var(--primary); color: var(--accent); border-color: var(--primary); }
+  .action-chip.yellow { background: var(--primary); color: var(--accent); border-color: var(--primary); }
+  .action-chip.yellow:hover { background: var(--primary-dark); }
+
+  /* ─── Route Cards ────────────────────────────── */
+  .routes-scroll {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .routes-scroll::-webkit-scrollbar { display: none; }
+  .route-card {
+    flex-shrink: 0;
+    width: 200px;
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: all 0.2s;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+  }
+  .route-card:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(245,166,35,0.15); }
+  .route-number-big {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--primary);
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .route-card-name { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
+  .route-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .bus-count { color: var(--green); }
+
+  /* ─── Ticket List ────────────────────────────── */
+  .ticket-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ticket-item:last-child { border-bottom: none; }
+  .ticket-icon {
+    width: 44px; height: 44px;
+    background: var(--primary-light);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .ticket-info { flex: 1; }
+  .ticket-name { font-weight: 600; font-size: 15px; }
+  .ticket-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ─── How It Works ───────────────────────────── */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+  }
+  .step-icon { font-size: 36px; margin-bottom: 10px; }
+  .step h3 { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .step p { font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  @media (max-width: 640px) {
+    .stats-row { gap: 8px; }
+    .stat-value { font-size: 22px; }
+    .steps { grid-template-columns: 1fr; }
+    .hero { padding: 24px; }
+    .hero h1 { font-size: 22px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Hero Banner -->
+<div class="hero">
+  <div class="hero-greeting">Welcome to</div>
+  <h1>Cayman Islands<br><span>Smart Bus Travel</span> 🇰🇾</h1>
+  <div class="search-bar">
+    <svg fill="currentColor" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    Search bus number or route...
+  </div>
+  <div class="quick-actions">
+    <a href="/tickets/" class="action-chip yellow">🎫 Buy Ticket</a>
+    <a href="/map/" class="action-chip">📍 Live Map</a>
+    <a href="/routes/" class="action-chip">🗺️ All Routes</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-value">{{ active_buses }}</div>
+    <div class="stat-label">Buses Active</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ popular_routes.count }}</div>
+    <div class="stat-label">Routes</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">KYD</div>
+    <div class="stat-label">Payments</div>
+  </div>
+</div>
+
+<div class="grid-2 gap-16">
+
+  <!-- Left Column -->
+  <div>
+    <!-- Active Tickets -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <span class="card-title">🎟️ Your Tickets & Passes</span>
+        <a href="/my-tickets/" class="see-all">See All</a>
+      </div>
+      {% if user.is_authenticated %}
+        {% if recent_tickets %}
+          {% for ticket in recent_tickets %}
+          <div class="ticket-item">
+            <div class="ticket-icon">🎫</div>
+            <div class="ticket-info">
+              <div class="ticket-name">{{ ticket.get_ticket_type_display }}</div>
+              <div class="ticket-meta">Valid until {{ ticket.valid_until|date:"d M Y" }}</div>
+            </div>
+            <span class="badge badge-active">Active</span>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="text-align:center; padding:20px; color:var(--text-muted)">
+            <div style="font-size:40px;margin-bottom:8px">🎫</div>
+            No active tickets
+          </div>
+        {% endif %}
+      {% else %}
+        <div style="text-align:center; padding:20px; color:var(--text-muted)">
+          <div style="font-size:40px;margin-bottom:8px">🔒</div>
+          <div style="margin-bottom:12px">Login to view your tickets</div>
+          <a href="/admin/login/?next=/" class="btn btn-yellow" style="display:inline-flex">Login</a>
+        </div>
+      {% endif %}
+
+      <div style="margin-top:16px;display:flex;gap:10px">
+        <a href="/tickets/" class="btn btn-yellow" style="flex:1;justify-content:center">
+          🎟️ One Way Ticket
+        </a>
+        <a href="/tickets/" class="btn btn-dark" style="flex:1;justify-content:center">
+          📋 Bus Pass
+        </a>
+      </div>
+    </div>
+
+    <!-- How It Works -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">💡 How It Works</span>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <div class="step-icon">📍</div>
+          <h3>Track Live</h3>
+          <p>See exactly where your bus is in real-time — even offline</p>
+        </div>
+        <div class="step">
+          <div class="step-icon">🎫</div>
+          <h3>Buy Ticket</h3>
+          <p>Pay digitally or use NFC card — no cash needed</p>
+        </div>
+        <div class="step">
+          <div class="step-icon">🚌</div>
+          <h3>Board & Go</h3>
+          <p>Show QR code, tap NFC card and you're on your way</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🚍 Popular Routes</span>
+        <a href="/routes/" class="see-all">See All</a>
+      </div>
+
+      <div class="routes-scroll">
+        {% for route in popular_routes %}
+        <a href="/map/{{ route.id }}/" class="route-card">
+          <div class="route-number-big">{{ route.route_number }}</div>
+          <div class="route-card-name">{{ route.name }}</div>
+          <div class="route-card-footer">
+            <span class="bus-count">● Live</span>
+            <span class="route-pill">Track →</span>
+          </div>
+        </a>
+        {% empty %}
+        <div style="color:var(--text-muted); padding:20px; text-align:center; width:100%">
+          No routes configured yet.<br>
+          <a href="/admin/" style="color:var(--primary)">Add routes in admin →</a>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- BEST / NFC Banner -->
+    <div class="card mt-16" style="background: linear-gradient(135deg, #1A1A2E, #16213E); color:#fff;">
+      <div style="display:flex; align-items:center; gap:16px">
+        <div style="font-size:48px">💳</div>
+        <div>
+          <div style="font-family:'Syne',sans-serif; font-weight:700; font-size:16px; margin-bottom:4px">
+            LetsGo NFC Card
+          </div>
+          <div style="font-size:13px; color:rgba(255,255,255,0.7); margin-bottom:12px">
+            No smartphone? No problem. Tap and travel with your NFC smart card.
+          </div>
+          <a href="#" class="btn btn-yellow" style="font-size:13px; padding:8px 16px">
+            Get a Card
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}

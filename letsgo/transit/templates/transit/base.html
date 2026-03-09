@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}LetsGo – Smart Bus Travel Cayman{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --primary: #F5A623;
+      --primary-dark: #D4891A;
+      --primary-light: #FFF3DC;
+      --accent: #1A1A2E;
+      --accent2: #16213E;
+      --green: #22C55E;
+      --red: #EF4444;
+      --blue: #3B82F6;
+      --text: #1C1C1E;
+      --text-muted: #8E8E93;
+      --border: #E5E5EA;
+      --bg: #F2F2F7;
+      --card: #FFFFFF;
+      --radius: 16px;
+      --radius-sm: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ─── Top Nav ─────────────────────────────── */
+    .topnav {
+      background: var(--accent);
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+    }
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      color: var(--primary);
+      letter-spacing: -0.5px;
+      text-decoration: none;
+    }
+    .logo span { color: #fff; }
+    .nav-links { display: flex; gap: 4px; align-items: center; }
+    .nav-links a {
+      color: rgba(255,255,255,0.7);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: #fff;
+      background: rgba(255,255,255,0.1);
+    }
+    .nav-links a.btn-primary {
+      background: var(--primary);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .nav-links a.btn-primary:hover { background: var(--primary-dark); }
+
+    /* ─── Main Content ─────────────────────────── */
+    main { flex: 1; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+
+    /* ─── Cards ────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+    }
+    .see-all {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+    }
+
+    /* ─── Buttons ──────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+    .btn-yellow {
+      background: var(--primary);
+      color: var(--accent);
+    }
+    .btn-yellow:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-dark { background: var(--accent); color: #fff; }
+    .btn-dark:hover { background: #0d1226; }
+    .btn-outline {
+      background: transparent;
+      border: 2px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* ─── Badge ────────────────────────────────── */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-new { background: var(--primary); color: var(--accent); }
+    .badge-active { background: #D1FAE5; color: #065F46; }
+    .badge-expired { background: #FEE2E2; color: #991B1B; }
+
+    /* ─── Route Pill ───────────────────────────── */
+    .route-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary-light);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    /* ─── Bottom Nav (mobile) ──────────────────── */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 10px 0 env(safe-area-inset-bottom);
+      z-index: 100;
+    }
+    .bottom-nav-inner {
+      display: flex;
+      justify-content: space-around;
+    }
+    .bottom-nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-decoration: none;
+      padding: 4px 12px;
+    }
+    .bottom-nav a.active { color: var(--primary); }
+    .bottom-nav svg { width: 22px; height: 22px; }
+
+    @media (max-width: 768px) {
+      main { padding: 16px; padding-bottom: 80px; }
+      .topnav .nav-links { display: none; }
+      .bottom-nav { display: block; }
+    }
+
+    /* ─── Utilities ────────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-8 { gap: 8px; }
+    .gap-12 { gap: 12px; }
+    .gap-16 { gap: 16px; }
+    .mt-16 { margin-top: 16px; }
+    .mt-24 { margin-top: 24px; }
+    .text-muted { color: var(--text-muted); font-size: 13px; }
+    .text-sm { font-size: 13px; }
+    .text-lg { font-size: 20px; }
+    .font-bold { font-weight: 700; }
+    .text-primary { color: var(--primary); }
+    .text-green { color: var(--green); }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; }
+
+    @media (max-width: 640px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="/" class="logo">Lets<span>Go</span> 🚌</a>
+  <div class="nav-links">
+    <a href="/" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>Home</a>
+    <a href="/map/" {% if request.resolver_match.url_name == 'map' %}class="active"{% endif %}>Live Map</a>
+    <a href="/routes/" {% if request.resolver_match.url_name == 'routes' %}class="active"{% endif %}>Routes</a>
+    <a href="/tickets/" class="btn-primary btn">Buy Ticket</a>
+  </div>
+</nav>
+
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+<!-- Mobile Bottom Nav -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <a href="/" {% if request.resolver_match.url_name == 'home' %}class="active"{% endif %}>
+      <svg fill="currentColor" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      Home
+    </a>
+    <a href="/map/" {% if 'map' in request.resolver_match.url_name %}class="active"{% endif %}>
+      <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      Map
+    </a>
+    <a href="/tickets/" {% if request.resolver_match.url_name == 'buy_ticket' %}class="active"{% endif %}>
+      <svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 12c0-1.1.9-2 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v4c1.1 0 2 .9 2 2s-.9 2-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c-1.1 0-2-.9-2-2z"/></svg>
+      Tickets
+    </a>
+    <a href="/routes/">
+      <svg fill="currentColor" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+      Routes
+    </a>
+  </div>
+</nav>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

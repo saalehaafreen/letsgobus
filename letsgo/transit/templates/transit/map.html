@@ -1,0 +1,482 @@
+{% extends "transit/base.html" %}
+{% block title %}Live Map – LetsGo Cayman{% endblock %}
+
+{% block extra_css %}
+<style>
+  main { padding: 0 !important; max-width: 100% !important; }
+
+  .map-layout { display: flex; height: calc(100vh - 64px); }
+
+  /* ─── Sidebar ──────────────────────────────────── */
+  .sidebar {
+    width: 360px; flex-shrink: 0;
+    background: #0F1623;
+    display: flex; flex-direction: column;
+    overflow: hidden; z-index: 10;
+  }
+  .sidebar-header {
+    padding: 20px; background: #1A2235;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .sidebar-header h2 {
+    font-family: 'Syne', sans-serif; font-size: 17px;
+    font-weight: 700; color: #fff; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .live-dot {
+    width: 8px; height: 8px; background: #22C55E;
+    border-radius: 50%; animation: blink 1.5s infinite; display: inline-block;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .route-search {
+    width: 100%; background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 10px;
+    padding: 10px 14px; color: #fff; font-size: 13px; outline: none;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .route-search::placeholder { color: rgba(255,255,255,0.3); }
+  .route-search:focus { border-color: #F5A623; }
+
+  .routes-panel {
+    flex: 1; overflow-y: auto; padding: 12px;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent;
+  }
+  .route-item {
+    display: flex; align-items: center; gap: 12px; padding: 12px;
+    border-radius: 12px; cursor: pointer; border: 1px solid transparent;
+    transition: all 0.15s; text-decoration: none; color: rgba(255,255,255,0.8);
+    margin-bottom: 4px;
+  }
+  .route-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+  .route-item.selected { border-color: #F5A623; background: rgba(245,166,35,0.1); color: #fff; }
+  .route-dot {
+    width: 42px; height: 42px; border-radius: 12px; background: #F5A623;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-weight: 800; font-size: 14px;
+    color: #1A1A2E; flex-shrink: 0;
+  }
+  .route-item-name { font-weight: 600; font-size: 14px; }
+  .route-item-sub { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+
+  /* ─── Bus Cards Panel ─────────────────────────── */
+  .bus-panel {
+    background: #1A2235; border-top: 1px solid rgba(255,255,255,0.06);
+    padding: 14px; display: none; flex-direction: column; gap: 8px;
+  }
+  .bus-panel.visible { display: flex; }
+  .bus-panel-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: rgba(255,255,255,0.3); font-weight: 700; margin-bottom: 2px;
+  }
+  .bus-card {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .bus-card:hover, .bus-card.focused { border-color: #F5A623; background: rgba(245,166,35,0.08); }
+  .bus-card-icon {
+    width: 40px; height: 40px; border-radius: 50%; background: #F5A623;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .bus-card-name { font-weight: 700; font-size: 14px; color: #fff; }
+  .bus-card-dist { font-size: 13px; color: #F5A623; font-weight: 700; margin-top: 1px; }
+  .bus-card-speed { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 1px; }
+
+  /* Stats row */
+  .stats-row {
+    display: flex; gap: 6px; margin-top: 4px;
+  }
+  .stat-chip {
+    flex: 1; background: rgba(255,255,255,0.05); border-radius: 10px;
+    padding: 8px; text-align: center;
+  }
+  .stat-chip-val {
+    font-family: 'Syne', sans-serif; font-size: 16px;
+    font-weight: 800; color: #F5A623;
+  }
+  .stat-chip-lbl { font-size: 9px; color: rgba(255,255,255,0.4); margin-top: 1px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ─── Stops Section ──────────────────────────── */
+  .stops-section {
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding: 12px; max-height: 200px; overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent;
+  }
+  .stops-section h4 {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: rgba(255,255,255,0.3); margin-bottom: 8px; font-weight: 700;
+  }
+  .stop-row {
+    display: flex; align-items: center; gap: 10px; padding: 5px 6px;
+    font-size: 13px; color: rgba(255,255,255,0.7); cursor: pointer;
+    border-radius: 8px; transition: all 0.1s;
+  }
+  .stop-row:hover { background: rgba(255,255,255,0.05); color: #fff; }
+  .stop-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 2px solid #F5A623; background: transparent; flex-shrink: 0;
+  }
+  .stop-dot.terminal { background: #F5A623; }
+  .stop-row-dist { font-size: 10px; color: rgba(255,255,255,0.3); margin-left: auto; }
+
+  /* ─── Map ────────────────────────────────────── */
+  #map { flex: 1; height: 100%; }
+
+  /* ─── Distance Card (top right of map) ──────── */
+  .dist-card {
+    position: absolute; top: 14px; right: 14px;
+    background: rgba(10,16,28,0.92); backdrop-filter: blur(14px);
+    border: 1px solid rgba(245,166,35,0.35); border-radius: 18px;
+    padding: 16px 22px; z-index: 500; min-width: 190px;
+    display: none; color: #fff;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  .dist-card.visible { display: block; }
+  .dist-card-label { font-size: 10px; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .dist-card-value { font-family: 'Syne', sans-serif; font-size: 34px; font-weight: 800; color: #F5A623; line-height: 1; }
+  .dist-card-unit { font-size: 14px; color: rgba(255,255,255,0.5); }
+  .dist-card-eta { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 6px; font-weight: 600; }
+  .dist-card-bus { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 3px; }
+  .dist-card-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 10px 0; }
+
+  /* Refresh bar */
+  .refresh-bar {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(10,16,28,0.85); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 24px;
+    padding: 7px 16px; display: flex; align-items: center; gap: 8px;
+    z-index: 500; color: rgba(255,255,255,0.6); font-size: 12px;
+  }
+
+  @media (max-width: 768px) {
+    .map-layout { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; max-height: 45vh; }
+    #map { min-height: 55vh; }
+    .dist-card { top: auto; bottom: 90px; right: 10px; min-width: 160px; }
+    main { padding-bottom: 80px !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="map-layout">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="live-dot"></span> Live Bus Tracking</h2>
+      <input class="route-search" id="routeSearch" type="text" placeholder="🔍 Search route..." />
+    </div>
+
+    <div class="routes-panel">
+      {% for route in routes %}
+      <a href="/map/{{ route.id }}/"
+         class="route-item {% if selected_route.id == route.id %}selected{% endif %}">
+        <div class="route-dot" style="background:{{ route.color }}">{{ route.route_number }}</div>
+        <div style="flex:1">
+          <div class="route-item-name">{{ route.name }}</div>
+          <div class="route-item-sub">Tap to track live</div>
+        </div>
+        <svg width="14" height="14" fill="rgba(255,255,255,0.3)" viewBox="0 0 24 24">
+          <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/>
+        </svg>
+      </a>
+      {% empty %}
+      <div style="text-align:center;padding:30px;color:rgba(255,255,255,0.3)">
+        <div style="font-size:40px;margin-bottom:8px">🚌</div>
+        No routes yet.<br>
+        <a href="/admin/" style="color:#F5A623">Add in admin →</a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Bus cards (shown when route selected) -->
+    <div class="bus-panel {% if selected_route %}visible{% endif %}" id="busPanel">
+      <div class="bus-panel-title">Active Buses {% if selected_route %}· Route {{ selected_route.route_number }}{% endif %}</div>
+      <div id="busList"><div style="color:rgba(255,255,255,0.3);font-size:13px;text-align:center;padding:8px">Loading...</div></div>
+      <div class="stats-row">
+        <div class="stat-chip">
+          <div class="stat-chip-val" id="statCount">–</div>
+          <div class="stat-chip-lbl">Buses</div>
+        </div>
+        <div class="stat-chip">
+          <div class="stat-chip-val" id="statNearest">–</div>
+          <div class="stat-chip-lbl">Nearest</div>
+        </div>
+        <div class="stat-chip">
+          <div class="stat-chip-val" id="statETA">–</div>
+          <div class="stat-chip-lbl">ETA (min)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stops list -->
+    {% if stops %}
+    <div class="stops-section">
+      <h4>📍 Route Stops ({{ stops|length }})</h4>
+      {% for rs in stops %}
+      <div class="stop-row" onclick="map.flyTo([{{ rs.stop.latitude }}, {{ rs.stop.longitude }}], 16)">
+        <div class="stop-dot {% if forloop.first or forloop.last %}terminal{% endif %}"></div>
+        <span style="flex:1">{{ rs.stop.name }}</span>
+        <span class="stop-row-dist" id="sdist-{{ rs.stop.id }}"></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Map Container -->
+  <div style="flex:1;position:relative;">
+    <div id="map"></div>
+
+    <!-- Distance card -->
+    <div class="dist-card" id="distCard">
+      <div class="dist-card-label">Nearest Bus to You</div>
+      <div>
+        <span class="dist-card-value" id="dcVal">–</span>
+        <span class="dist-card-unit" id="dcUnit"></span>
+      </div>
+      <div class="dist-card-eta" id="dcEta"></div>
+      <div class="dist-card-divider"></div>
+      <div class="dist-card-bus" id="dcBus"></div>
+    </div>
+
+    <!-- Refresh bar -->
+    <div class="refresh-bar">
+      <span class="live-dot"></span>
+      <span id="refreshLabel">Connecting to live feed...</span>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ─── Map ─────────────────────────────────────────────
+const map = L.map('map', { zoomControl: false }).setView([19.3133, -81.2546], 12);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '©CartoDB', maxZoom: 19
+}).addTo(map);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// ─── State ───────────────────────────────────────────
+let busMarkers = {};   // id → { marker, data }
+let userMarker = null;
+let userPos = null;
+const routeId = {{ selected_route.id|default:'null' }};
+
+// ─── Math ────────────────────────────────────────────
+function haversine(la1,lo1,la2,lo2) {
+  const R=6371, dLa=(la2-la1)*Math.PI/180, dLo=(lo2-lo1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function fmtDist(km) {
+  return km<1 ? {v:Math.round(km*1000),u:'m'} : {v:km.toFixed(1),u:'km'};
+}
+function eta(km,spd) {
+  const s=spd>5?spd:30, m=Math.round((km/s)*60);
+  return m<1?'<1':String(m);
+}
+
+// ─── Icons ───────────────────────────────────────────
+const busIcon = (focused=false) => L.divIcon({
+  html: `<div style="width:${focused?46:38}px;height:${focused?46:38}px;background:#F5A623;
+    border:${focused?'4px solid #fff':'3px solid #0F1623'};border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:${focused?20:16}px;
+    box-shadow:0 6px 20px rgba(245,166,35,${focused?0.7:0.4})">🚌</div>`,
+  iconSize:[focused?46:38,focused?46:38], iconAnchor:[focused?23:19,focused?23:19],
+  popupAnchor:[0,focused?-25:-21], className:'',
+});
+
+const stopIcon = (t) => L.divIcon({
+  html:`<div style="width:${t?16:10}px;height:${t?16:10}px;background:${t?'#F5A623':'#0F1623'};
+    border:2px solid #F5A623;border-radius:50;box-shadow:0 2px 6px rgba(0,0,0,0.5)"></div>`,
+  iconSize:[t?16:10,t?16:10], iconAnchor:[t?8:5,t?8:5], className:'',
+});
+
+const meIcon = () => L.divIcon({
+  html:`<div style="position:relative;width:32px;height:32px">
+    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+      width:14px;height:14px;background:#3B82F6;border:3px solid #fff;border-radius:50%;
+      box-shadow:0 2px 8px rgba(59,130,246,0.8)"></div>
+    <div style="position:absolute;top:0;left:0;width:32px;height:32px;
+      background:rgba(59,130,246,0.15);border-radius:50%;animation:mePulse 2s infinite"></div>
+  </div>
+  <style>@keyframes mePulse{0%,100%{transform:scale(1);opacity:0.8}50%{transform:scale(1.6);opacity:0}}</style>`,
+  iconSize:[32,32], iconAnchor:[16,16], className:'',
+});
+
+// ─── User Location ────────────────────────────────────
+if (navigator.geolocation) {
+  navigator.geolocation.watchPosition(pos => {
+    userPos = [pos.coords.latitude, pos.coords.longitude];
+    if (!userMarker) {
+      userMarker = L.marker(userPos, { icon: meIcon(), zIndexOffset: 1000 })
+        .addTo(map).bindPopup('<b>📍 You are here</b>');
+    } else {
+      userMarker.setLatLng(userPos);
+    }
+    refreshDistanceUI();
+  }, null, { enableHighAccuracy: true, maximumAge: 4000 });
+}
+
+// ─── Distance UI Refresh ──────────────────────────────
+function refreshDistanceUI() {
+  if (!userPos) return;
+
+  // Find nearest bus
+  let near = null, nearD = Infinity;
+  Object.values(busMarkers).forEach(({ data }) => {
+    const d = haversine(userPos[0], userPos[1], data.lat, data.lng);
+    if (d < nearD) { nearD = d; near = { ...data, dist: d }; }
+  });
+
+  if (near) {
+    const { v, u } = fmtDist(near.dist);
+    const e = eta(near.dist, near.speed);
+    document.getElementById('distCard').classList.add('visible');
+    document.getElementById('dcVal').textContent = v;
+    document.getElementById('dcUnit').textContent = u;
+    document.getElementById('dcEta').textContent = `⏱ ETA: ${e} min`;
+    document.getElementById('dcBus').textContent = `🚌 Bus ${near.bus_number}  ·  ${near.speed} km/h`;
+    document.getElementById('statNearest').textContent = u==='m'?`${v}m`:`${v}km`;
+    document.getElementById('statETA').textContent = e;
+  }
+
+  // Update stop distances
+  {% for rs in stops %}
+  (()=>{
+    const d=haversine(userPos[0],userPos[1],{{rs.stop.latitude}},{{rs.stop.longitude}});
+    const el=document.getElementById('sdist-{{rs.stop.id}}');
+    if(el){const{v,u}=fmtDist(d);el.textContent=`${v}${u}`;}
+  })();
+  {% endfor %}
+}
+
+// ─── Load Buses ───────────────────────────────────────
+function loadBuses() {
+  const url = routeId ? `/api/buses/?route_id=${routeId}` : '/api/buses/';
+  fetch(url)
+    .then(r=>r.json())
+    .then(data=>{
+      const seen = new Set();
+      data.buses.forEach(bus=>{
+        seen.add(bus.id);
+        const ll = [bus.lat, bus.lng];
+        if (busMarkers[bus.id]) {
+          busMarkers[bus.id].marker.setLatLng(ll);
+          busMarkers[bus.id].data = bus;
+        } else {
+          const m = L.marker(ll, { icon: busIcon(false) })
+            .addTo(map)
+            .on('click', ()=>focusBus(bus.id));
+          busMarkers[bus.id] = { marker: m, data: bus };
+        }
+        updatePopup(bus);
+      });
+
+      // Remove gone
+      Object.keys(busMarkers).forEach(id=>{
+        if(!seen.has(parseInt(id))){ map.removeLayer(busMarkers[id].marker); delete busMarkers[id]; }
+      });
+
+      renderBusList(data.buses);
+      document.getElementById('statCount').textContent = data.buses.length;
+      const t = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      document.getElementById('refreshLabel').textContent = `Updated ${t}  ·  ${data.buses.length} bus${data.buses.length!==1?'es':''}`;
+      if (data.buses.length) document.getElementById('busPanel').classList.add('visible');
+      refreshDistanceUI();
+    })
+    .catch(()=>{ document.getElementById('refreshLabel').textContent = 'Connection lost — retrying...'; });
+}
+
+function updatePopup(bus) {
+  const distHtml = userPos ? (()=>{
+    const d=haversine(userPos[0],userPos[1],bus.lat,bus.lng);
+    const{v,u}=fmtDist(d);
+    return `<hr style="margin:8px 0;border:none;border-top:1px solid #eee">
+      <div style="font-size:13px">
+        📍 <b>${v} ${u}</b> from you<br>
+        ⏱ ETA: <b>${eta(d,bus.speed)} min</b>
+      </div>`;
+  })() : '';
+
+  busMarkers[bus.id]?.marker.bindPopup(`
+    <div style="font-family:'DM Sans',sans-serif;min-width:200px">
+      <div style="font-size:16px;font-weight:700;margin-bottom:2px">🚌 Bus ${bus.bus_number}</div>
+      <div style="color:#999;font-size:12px;margin-bottom:8px">Route ${bus.route||'—'}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px">
+        <div><b>${bus.speed} km/h</b><div style="color:#999;font-size:11px">Speed</div></div>
+        <div><b>${bus.occupancy}%</b><div style="color:#999;font-size:11px">Occupancy</div></div>
+      </div>
+      ${distHtml}
+    </div>
+  `);
+}
+
+function renderBusList(buses) {
+  const list = document.getElementById('busList');
+  if (!buses.length) {
+    list.innerHTML = `<div style="color:rgba(255,255,255,0.3);font-size:13px;text-align:center;padding:8px">No active buses right now</div>`;
+    return;
+  }
+  list.innerHTML = buses.map(bus => {
+    const d = userPos ? haversine(userPos[0],userPos[1],bus.lat,bus.lng) : null;
+    const {v,u} = d ? fmtDist(d) : {v:null,u:null};
+    const e = d ? eta(d, bus.speed) : null;
+    return `<div class="bus-card" id="bc-${bus.id}" onclick="focusBus(${bus.id})">
+      <div class="bus-card-icon">🚌</div>
+      <div style="flex:1">
+        <div class="bus-card-name">Bus ${bus.bus_number}</div>
+        <div class="bus-card-dist">${d ? `📍 ${v}${u} away · ETA ${e} min` : 'Enable location for distance'}</div>
+        <div class="bus-card-speed">${bus.speed} km/h · ${bus.occupancy}% full</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function focusBus(id) {
+  const b = busMarkers[id]; if (!b) return;
+  map.flyTo([b.data.lat, b.data.lng], 15, { duration: 1 });
+  setTimeout(()=>b.marker.openPopup(), 800);
+  document.querySelectorAll('.bus-card').forEach(c=>c.classList.remove('focused'));
+  document.getElementById(`bc-${id}`)?.classList.add('focused');
+}
+
+// ─── Load Stops & Route Line ──────────────────────────
+if (routeId) {
+  fetch(`/api/routes/${routeId}/stops/`)
+    .then(r=>r.json())
+    .then(data=>{
+      const coords=[];
+      data.stops.forEach((s,i)=>{
+        coords.push([s.lat,s.lng]);
+        L.marker([s.lat,s.lng],{icon:stopIcon(i===0||i===data.stops.length-1)})
+          .addTo(map)
+          .bindPopup(`<b>📍 ${s.name}</b><br><span style="color:#999;font-size:12px">Stop #${s.order}</span>`);
+      });
+      if(coords.length>1){
+        const pl=L.polyline(coords,{color:'#F5A623',weight:5,opacity:0.7,dashArray:'10,6'}).addTo(map);
+        map.fitBounds(pl.getBounds(),{padding:[40,40]});
+      }
+    });
+}
+
+// ─── Route search filter ──────────────────────────────
+document.getElementById('routeSearch').addEventListener('input',function(){
+  const q=this.value.toLowerCase();
+  document.querySelectorAll('.route-item').forEach(el=>{
+    el.style.display=el.textContent.toLowerCase().includes(q)?'':'none';
+  });
+});
+
+// ─── Boot ─────────────────────────────────────────────
+loadBuses();
+setInterval(loadBuses, 5000);
+</script>
+{% endblock %}

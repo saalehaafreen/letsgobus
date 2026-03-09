@@ -1,0 +1,112 @@
+{% extends "transit/base.html" %}
+{% block title %}All Routes – LetsGo Cayman{% endblock %}
+
+{% block extra_css %}
+<style>
+  .page-hero {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: var(--radius);
+    padding: 28px;
+    color: #fff;
+    margin-bottom: 24px;
+  }
+  .page-hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .page-hero p { color: rgba(255,255,255,0.7); font-size: 14px; }
+
+  .route-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+  .route-full-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: all 0.2s;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    border: 2px solid transparent;
+  }
+  .route-full-card:hover { border-color: var(--primary); transform: translateY(-3px); box-shadow: 0 12px 32px rgba(245,166,35,0.12); }
+
+  .route-card-top {
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .route-number-circle {
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  .route-card-info h3 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; margin-bottom: 3px; }
+  .route-card-info p { font-size: 12px; color: var(--text-muted); }
+
+  .route-card-bottom {
+    padding: 12px 20px;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%,100%{opacity:1} 50%{opacity:0.4}
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-hero">
+  <h1>🗺️ All Bus Routes</h1>
+  <p>{{ routes|length }} routes serving Cayman Islands — select a route to view live tracking</p>
+</div>
+
+<div class="route-grid">
+  {% for route in routes %}
+  <a href="/routes/{{ route.route_number }}/" class="route-full-card">
+    <div class="route-card-top">
+      <div class="route-number-circle" style="background:{{ route.color }}">{{ route.route_number }}</div>
+      <div class="route-card-info">
+        <h3>{{ route.name }}</h3>
+        <p>{{ route.description|default:"Cayman public bus route"|truncatechars:60 }}</p>
+      </div>
+    </div>
+    <div class="route-card-bottom">
+      <span><span class="status-dot"></span>Live Tracking</span>
+      <div style="display:flex;gap:8px">
+        <a href="/map/{{ route.id }}/" style="color:var(--primary);font-weight:600;font-size:12px;text-decoration:none" onclick="event.stopPropagation()">Track →</a>
+        <a href="/tickets/" style="color:var(--text-muted);font-weight:600;font-size:12px;text-decoration:none" onclick="event.stopPropagation()">Buy Ticket →</a>
+      </div>
+    </div>
+  </a>
+  {% empty %}
+  <div style="grid-column:1/-1; text-align:center; padding:60px 20px; color:var(--text-muted)">
+    <div style="font-size:60px;margin-bottom:16px">🚌</div>
+    <div style="font-size:18px;font-weight:700;margin-bottom:8px">No routes yet</div>
+    <div style="margin-bottom:20px">Add routes from the admin panel to get started.</div>
+    <a href="/admin/" class="btn btn-yellow">Go to Admin →</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
